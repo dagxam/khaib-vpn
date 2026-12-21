@@ -5,6 +5,11 @@ on:
     paths:
       - 'khaib-ios-source.zip'
       - '.github/workflows/build-ios.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'khaib-ios-source.zip'
+      - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,42 +19,43 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.5'
           cache: false
+      - name: Extract source and verify the actual Swift importer
+        run: |
+          unzip -q khaib-ios-source.zip
+          bash ios-native/scripts/test-import.sh
       - name: Install XcodeGen
         run: |
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
-      - name: Extract project and build unsigned device IPA
+      - name: Build unsigned device IPA
+        run: bash ios-native/scripts/build-ios.sh
+      - name: Check release version and absence of embedded provisioning profiles
         run: |
-          unzip -q khaib-ios-source.zip
-          # Apply the pinned core's linker settings and required iOS SDK libraries.
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-          p = Path("ios-native/scripts/build-ios.sh")
-          s = p.read_text()
-          old = "-trimpath -buildvcs=false -tags"
-          assert old in s
-          p.write_text(s.replace(old, '-trimpath -buildvcs=false -ldflags="-checklinkname=0" -tags', 1))
-          p = Path("ios-native/project.yml")
-          s = p.read_text()
-          old = "        APPLICATION_EXTENSION_API_ONLY: YES"
-          assert old in s
-          p.write_text(s.replace(old, old + "\n        OTHER_LDFLAGS: '$(inherited) -framework UIKit -lresolv'", 1))
-          p = Path("ios-native/App/KhaibVPNApp.swift")
-          s = p.read_text()
-          assert "private let background =" in s
-          p.write_text(re.sub(r'(?<!\.)\bbackground\b', 'khaibBackground', s))
-          PY
-          bash ios-native/scripts/build-ios.sh
+          set -euo pipefail
+          cd ios-native/output
+          shasum -a 256 -c SHA256.txt
+          if unzip -Z1 KHAIB-VPN-0.2.2-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
+          tmp="$(mktemp -d)"
+          unzip -q KHAIB-VPN-0.2.2-unsigned.ipa -d "$tmp"
+          app="$tmp/Payload/KHAIBVPN.app"
+          ext="$app/PlugIns/PacketTunnel.appex"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = ru.khaib.vpn
+          test "$(plutil -extract CFBundleIdentifier raw "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
+          for pkg in "$app" "$ext"; do
+            test "$(plutil -extract CFBundleShortVersionString raw "$pkg/Info.plist")" = 0.2.2
+            test "$(plutil -extract CFBundleVersion raw "$pkg/Info.plist")" = 4
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: KHAIB-VPN-0.2.0-unsigned
+          name: KHAIB-VPN-0.2.2-unsigned
           path: |
-            ios-native/output/KHAIB-VPN-0.2.0-unsigned.ipa
+            ios-native/output/KHAIB-VPN-0.2.2-unsigned.ipa
             ios-native/output/SHA256.txt
             ios-native/output/Signing/
           if-no-files-found: error
