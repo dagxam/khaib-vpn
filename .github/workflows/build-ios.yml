@@ -29,8 +29,16 @@ jobs:
         run: |
           unzip -q khaib-ios-source.zip
           echo "a294b0cb96fc437cafe24ca3cb2a80c35a96faccac3b7e1bbfa845efb560e1de  ios-native/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png" | shasum -a 256 -c -
-          bash ios-native/scripts/test-import.sh
-          PYTHONDONTWRITEBYTECODE=1 python3 ios-native/Tests/attachment/test_fit.py
+          # Surface independent Apple-specific regressions in the same Run. None
+          # are optional: any failure still stops the build and artifact upload.
+          failed=0
+          bash ios-native/scripts/test-import.sh || failed=1
+          PYTHONDONTWRITEBYTECODE=1 python3 ios-native/Tests/attachment/test_fit.py || failed=1
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 -parse-as-library \
+            -target arm64-apple-ios16.0 -sdk "$sdk" -module-name KHAIBVPN \
+            ios-native/App/*.swift ios-native/Shared/*.swift ios-native/Tunnel/InterfaceCounters.swift || failed=1
+          exit "$failed"
       - name: Install XcodeGen
         run: |
           xcodebuild -version
