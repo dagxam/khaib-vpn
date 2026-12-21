@@ -25,6 +25,15 @@ jobs:
       - name: Extract project and build unsigned device IPA
         run: |
           unzip -q khaib-ios-source.zip
+          # Match the pinned sing-box libbox/ffi.json linker configuration.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("ios-native/scripts/build-ios.sh")
+          s = p.read_text()
+          old = "-trimpath -buildvcs=false -tags"
+          assert old in s
+          p.write_text(s.replace(old, '-trimpath -buildvcs=false -ldflags="-checklinkname=0" -tags', 1))
+          PY
           bash ios-native/scripts/build-ios.sh
       - uses: actions/upload-artifact@v4
         with:
