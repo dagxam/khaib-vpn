@@ -14,12 +14,34 @@ on:
 permissions:
   contents: read
 jobs:
+  ui:
+    name: iPhone home and settings (Simulator)
+    # Public standard Intel pool for this test branch while the default ARM
+    # pool reports capacity errors. Device target stays ios/arm64; no paid
+    # larger runner, signing, or production/dispatch platform is selected.
+    runs-on: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ios-subscription-diagnostics' && 'macos-26-intel' || 'macos-latest' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Extract the same app sources and install pinned XcodeGen
+        run: |
+          unzip -q khaib-ios-source.zip
+          bash ios-native/scripts/ci-install-xcodegen.sh
+      - name: Exercise the actual home and settings on an isolated iPhone Simulator
+        run: bash ios-native/scripts/test-ui.sh
   build:
     # Public standard Intel pool for this test branch while the default ARM
     # pool reports capacity errors. Device target stays ios/arm64; no paid
     # larger runner, signing, or production/dispatch platform is selected.
     runs-on: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ios-subscription-diagnostics' && 'macos-26-intel' || 'macos-latest' }}
-    timeout-minutes: 60
+    # Device compilation starts independently. Even a fully checked device IPA
+    # stays on this ephemeral runner until the independent native UI job passes.
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +59,7 @@ jobs:
           failed=0
           bash ios-native/scripts/test-import.sh || failed=1
           PYTHONDONTWRITEBYTECODE=1 python3 ios-native/Tests/attachment/test_fit.py || failed=1
+          PYTHONDONTWRITEBYTECODE=1 python3 ios-native/Tests/Layout/test_release_gate.py || failed=1
           sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
           xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 -parse-as-library \
             -target arm64-apple-ios16.0 -sdk "$sdk" -module-name KHAIBVPN \
@@ -45,9 +68,7 @@ jobs:
       - name: Install XcodeGen
         run: |
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-      - name: Test the actual home and settings screens on isolated iPhone simulators
-        run: bash ios-native/scripts/test-ui.sh
+          bash ios-native/scripts/ci-install-xcodegen.sh
       - name: Build unsigned device IPA
         run: bash ios-native/scripts/build-ios.sh
       - name: Check release version and absence of embedded provisioning profiles
@@ -81,6 +102,10 @@ jobs:
             test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.6
             test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 8
           done
+      - name: Require this exact run and attempt’s real iPhone UI test before uploading any IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ios-native/scripts/require-ui-job.py
       - uses: actions/upload-artifact@v4
         with:
           name: KHAIB-VPN-0.2.6-unsigned
