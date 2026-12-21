@@ -16,7 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +28,7 @@ jobs:
       - name: Extract source and verify the actual Swift importer
         run: |
           unzip -q khaib-ios-source.zip
+          echo "a294b0cb96fc437cafe24ca3cb2a80c35a96faccac3b7e1bbfa845efb560e1de  ios-native/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png" | shasum -a 256 -c -
           bash ios-native/scripts/test-import.sh
       - name: Install XcodeGen
         run: |
@@ -40,25 +41,34 @@ jobs:
           set -euo pipefail
           cd ios-native/output
           shasum -a 256 -c SHA256.txt
-          if unzip -Z1 KHAIB-VPN-0.2.3-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
+          bytes="$(wc -c < KHAIB-VPN-0.2.4-unsigned.ipa | tr -d '[:space:]')"
+          echo "Unsigned attachment: $bytes bytes"
+          test "$bytes" -le 20971520
+          python3 -c 'import zipfile; z=zipfile.ZipFile("KHAIB-VPN-0.2.4-unsigned.ipa"); assert z.testzip() is None and all(x.compress_type in (0,8) for x in z.infolist())'
+          cmp Signing/KhaibVPN.entitlements ../App/KhaibVPN.entitlements
+          cmp Signing/PacketTunnel.entitlements ../Tunnel/PacketTunnel.entitlements
+          python3 -c 'import plistlib,pathlib; assert all(plistlib.loads(p.read_bytes())=={"com.apple.developer.networking.networkextension":["packet-tunnel-provider"]} for p in pathlib.Path("Signing").glob("*.entitlements"))'
+          if unzip -Z1 KHAIB-VPN-0.2.4-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
           tmp="$(mktemp -d)"
-          unzip -q KHAIB-VPN-0.2.3-unsigned.ipa -d "$tmp"
+          unzip -q KHAIB-VPN-0.2.4-unsigned.ipa -d "$tmp"
           app="$tmp/Payload/KHAIBVPN.app"
           ext="$app/PlugIns/PacketTunnel.appex"
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
           test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw -o - -- "$app/Info.plist")" = AppIcon
           test -s "$app/Assets.car"
+          xcrun assetutil --info "$app/Assets.car" > "$tmp/assets.json"
+          python3 -c 'import json,sys; items=json.load(open(sys.argv[1])); names=[i for i in items if i.get("Name")=="KHShieldMark"]; assert names and all(i.get("PixelWidth",0)>0 for i in names); print("Verified in-app KH shield in compiled asset catalog")' "$tmp/assets.json"
           swift ../Tests/CheckAppIcon.swift ../App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png "$app/AppIcon60x60@2x.png" "$app/AppIcon76x76@2x~ipad.png"
           for pkg in "$app" "$ext"; do
-            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.3
-            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 5
+            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.4
+            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 6
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: KHAIB-VPN-0.2.3-unsigned
+          name: KHAIB-VPN-0.2.4-unsigned
           path: |
-            ios-native/output/KHAIB-VPN-0.2.3-unsigned.ipa
+            ios-native/output/KHAIB-VPN-0.2.4-unsigned.ipa
             ios-native/output/SHA256.txt
             ios-native/output/Signing/
           if-no-files-found: error
