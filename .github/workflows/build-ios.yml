@@ -47,6 +47,9 @@ jobs:
           ext="$app/PlugIns/PacketTunnel.appex"
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw -o - -- "$app/Info.plist")" = AppIcon
+          test -s "$app/Assets.car"
+          swift ../Tests/CheckAppIcon.swift ../App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png "$app/AppIcon60x60@2x.png" "$app/AppIcon76x76@2x~ipad.png"
           for pkg in "$app" "$ext"; do
             test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.3
             test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 5
