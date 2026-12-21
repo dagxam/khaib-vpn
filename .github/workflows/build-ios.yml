@@ -45,11 +45,11 @@ jobs:
           unzip -q KHAIB-VPN-0.2.2-unsigned.ipa -d "$tmp"
           app="$tmp/Payload/KHAIBVPN.app"
           ext="$app/PlugIns/PacketTunnel.appex"
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = ru.khaib.vpn
-          test "$(plutil -extract CFBundleIdentifier raw "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
+          test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
+          test "$(plutil -extract CFBundleIdentifier raw -o - -- "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
           for pkg in "$app" "$ext"; do
-            test "$(plutil -extract CFBundleShortVersionString raw "$pkg/Info.plist")" = 0.2.2
-            test "$(plutil -extract CFBundleVersion raw "$pkg/Info.plist")" = 4
+            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.2
+            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 4
           done
       - uses: actions/upload-artifact@v4
         with:
