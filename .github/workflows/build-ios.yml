@@ -32,10 +32,10 @@ jobs:
       - name: Exercise the actual home and settings on an isolated iPhone Simulator
         run: bash ios-native/scripts/test-ui.sh
   build:
-    # Public standard Intel pool for this test branch while the default ARM
-    # pool reports capacity errors. Device target stays ios/arm64; no paid
-    # larger runner, signing, or production/dispatch platform is selected.
-    runs-on: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ios-subscription-diagnostics' && 'macos-26-intel' || 'macos-latest' }}
+    # Compile and exercise the device networking build on the standard native
+    # ARM64 runner also used by the last verified iPhone release. Simulator UI
+    # runs concurrently in the separate standard pool; no larger/paid runner.
+    runs-on: macos-latest
     # Device compilation starts independently. Even a fully checked device IPA
     # stays on this ephemeral runner until the independent native UI job passes.
     permissions:
