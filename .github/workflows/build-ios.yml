@@ -76,16 +76,16 @@ jobs:
           set -euo pipefail
           cd ios-native/output
           shasum -a 256 -c SHA256.txt
-          bytes="$(wc -c < KHAIB-VPN-0.2.6-unsigned.ipa | tr -d '[:space:]')"
+          bytes="$(wc -c < KHAIB-VPN-0.2.7-unsigned.ipa | tr -d '[:space:]')"
           echo "Unsigned attachment: $bytes bytes"
           test "$bytes" -le 20971520
-          python3 -c 'import zipfile; z=zipfile.ZipFile("KHAIB-VPN-0.2.6-unsigned.ipa"); assert z.testzip() is None and all(x.compress_type in (0,8) for x in z.infolist())'
+          python3 -c 'import zipfile; z=zipfile.ZipFile("KHAIB-VPN-0.2.7-unsigned.ipa"); assert z.testzip() is None and all(x.compress_type in (0,8) for x in z.infolist())'
           cmp Signing/KhaibVPN.entitlements ../App/KhaibVPN.entitlements
           cmp Signing/PacketTunnel.entitlements ../Tunnel/PacketTunnel.entitlements
           python3 -c 'import plistlib,pathlib; assert all(plistlib.loads(p.read_bytes())=={"com.apple.developer.networking.networkextension":["packet-tunnel-provider"]} for p in pathlib.Path("Signing").glob("*.entitlements"))'
-          if unzip -Z1 KHAIB-VPN-0.2.6-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
+          if unzip -Z1 KHAIB-VPN-0.2.7-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
           tmp="$(mktemp -d)"
-          unzip -q KHAIB-VPN-0.2.6-unsigned.ipa -d "$tmp"
+          unzip -q KHAIB-VPN-0.2.7-unsigned.ipa -d "$tmp"
           app="$tmp/Payload/KHAIBVPN.app"
           ext="$app/PlugIns/PacketTunnel.appex"
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
@@ -99,8 +99,8 @@ jobs:
           python3 -c 'import json,sys; items=json.load(open(sys.argv[1])); names=[i for i in items if i.get("Name")=="KHShieldMark"]; assert names and all(i.get("PixelWidth",0)>0 for i in names); print("Verified in-app KH shield in compiled asset catalog")' "$tmp/assets.json"
           swift ../Tests/CheckAppIcon.swift ../App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png "$app/AppIcon60x60@2x.png" "$app/AppIcon76x76@2x~ipad.png"
           for pkg in "$app" "$ext"; do
-            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.6
-            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 8
+            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.7
+            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 9
           done
       - name: Require this exact run and attempt’s real iPhone UI test before uploading any IPA
         env:
@@ -108,9 +108,9 @@ jobs:
         run: python3 ios-native/scripts/require-ui-job.py
       - uses: actions/upload-artifact@v4
         with:
-          name: KHAIB-VPN-0.2.6-unsigned
+          name: KHAIB-VPN-0.2.7-unsigned
           path: |
-            ios-native/output/KHAIB-VPN-0.2.6-unsigned.ipa
+            ios-native/output/KHAIB-VPN-0.2.7-unsigned.ipa
             ios-native/output/SHA256.txt
             ios-native/output/Signing/
           if-no-files-found: error
