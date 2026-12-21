@@ -40,22 +40,22 @@ jobs:
           set -euo pipefail
           cd ios-native/output
           shasum -a 256 -c SHA256.txt
-          if unzip -Z1 KHAIB-VPN-0.2.2-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
+          if unzip -Z1 KHAIB-VPN-0.2.3-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
           tmp="$(mktemp -d)"
-          unzip -q KHAIB-VPN-0.2.2-unsigned.ipa -d "$tmp"
+          unzip -q KHAIB-VPN-0.2.3-unsigned.ipa -d "$tmp"
           app="$tmp/Payload/KHAIBVPN.app"
           ext="$app/PlugIns/PacketTunnel.appex"
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$ext/Info.plist")" = ru.khaib.vpn.PacketTunnel
           for pkg in "$app" "$ext"; do
-            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.2
-            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 4
+            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.3
+            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 5
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: KHAIB-VPN-0.2.2-unsigned
+          name: KHAIB-VPN-0.2.3-unsigned
           path: |
-            ios-native/output/KHAIB-VPN-0.2.2-unsigned.ipa
+            ios-native/output/KHAIB-VPN-0.2.3-unsigned.ipa
             ios-native/output/SHA256.txt
             ios-native/output/Signing/
           if-no-files-found: error
