@@ -16,10 +16,7 @@ permissions:
 jobs:
   ui:
     name: iPhone home and settings (Simulator)
-    # Public standard Intel pool for this test branch while the default ARM
-    # pool reports capacity errors. Device target stays ios/arm64; no paid
-    # larger runner, signing, or production/dispatch platform is selected.
-    runs-on: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ios-subscription-diagnostics' && 'macos-26-intel' || 'macos-latest' }}
+    runs-on: macos-latest
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +29,7 @@ jobs:
       - name: Exercise the actual home and settings on an isolated iPhone Simulator
         run: bash ios-native/scripts/test-ui.sh
   build:
-    # On this PR the hosted ARM pool repeatedly did not acquire a job in 15m.
-    # The standard Intel Mac can compile/test exactly the same arm64 iPhone
-    # release. Production and manual builds still use their original default.
-    runs-on: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ios-subscription-diagnostics' && 'macos-26-intel' || 'macos-latest' }}
+    runs-on: macos-latest
     # Device compilation starts independently. Even a fully checked device IPA
     # stays on this ephemeral runner until the independent native UI job passes.
     permissions:
@@ -76,16 +70,16 @@ jobs:
           set -euo pipefail
           cd ios-native/output
           shasum -a 256 -c SHA256.txt
-          bytes="$(wc -c < KHAIB-VPN-0.2.8-unsigned.ipa | tr -d '[:space:]')"
+          bytes="$(wc -c < KHAIB-VPN-0.2.9-unsigned.ipa | tr -d '[:space:]')"
           echo "Unsigned attachment: $bytes bytes"
           test "$bytes" -le 20971520
-          python3 -c 'import zipfile; z=zipfile.ZipFile("KHAIB-VPN-0.2.8-unsigned.ipa"); assert z.testzip() is None and all(x.compress_type in (0,8) for x in z.infolist())'
+          python3 -c 'import zipfile; z=zipfile.ZipFile("KHAIB-VPN-0.2.9-unsigned.ipa"); assert z.testzip() is None and all(x.compress_type in (0,8) for x in z.infolist())'
           cmp Signing/KhaibVPN.entitlements ../App/KhaibVPN.entitlements
           cmp Signing/PacketTunnel.entitlements ../Tunnel/PacketTunnel.entitlements
           python3 -c 'import plistlib,pathlib; assert all(plistlib.loads(p.read_bytes())=={"com.apple.developer.networking.networkextension":["packet-tunnel-provider"]} for p in pathlib.Path("Signing").glob("*.entitlements"))'
-          if unzip -Z1 KHAIB-VPN-0.2.8-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
+          if unzip -Z1 KHAIB-VPN-0.2.9-unsigned.ipa | grep -E '[.](mobileprovision|p12|p8)$' >/dev/null; then exit 1; fi
           tmp="$(mktemp -d)"
-          unzip -q KHAIB-VPN-0.2.8-unsigned.ipa -d "$tmp"
+          unzip -q KHAIB-VPN-0.2.9-unsigned.ipa -d "$tmp"
           app="$tmp/Payload/KHAIBVPN.app"
           ext="$app/PlugIns/PacketTunnel.appex"
           test "$(plutil -extract CFBundleIdentifier raw -o - -- "$app/Info.plist")" = ru.khaib.vpn
@@ -99,8 +93,8 @@ jobs:
           python3 -c 'import json,sys; items=json.load(open(sys.argv[1])); names=[i for i in items if i.get("Name")=="KHShieldMark"]; assert names and all(i.get("PixelWidth",0)>0 for i in names); print("Verified in-app KH shield in compiled asset catalog")' "$tmp/assets.json"
           swift ../Tests/CheckAppIcon.swift ../App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png "$app/AppIcon60x60@2x.png" "$app/AppIcon76x76@2x~ipad.png"
           for pkg in "$app" "$ext"; do
-            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.8
-            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 10
+            test "$(plutil -extract CFBundleShortVersionString raw -o - -- "$pkg/Info.plist")" = 0.2.9
+            test "$(plutil -extract CFBundleVersion raw -o - -- "$pkg/Info.plist")" = 11
           done
       - name: Require this exact run and attempt’s real iPhone UI test before uploading any IPA
         env:
@@ -108,9 +102,9 @@ jobs:
         run: python3 ios-native/scripts/require-ui-job.py
       - uses: actions/upload-artifact@v4
         with:
-          name: KHAIB-VPN-0.2.8-unsigned
+          name: KHAIB-VPN-0.2.9-unsigned
           path: |
-            ios-native/output/KHAIB-VPN-0.2.8-unsigned.ipa
+            ios-native/output/KHAIB-VPN-0.2.9-unsigned.ipa
             ios-native/output/SHA256.txt
             ios-native/output/Signing/
           if-no-files-found: error
