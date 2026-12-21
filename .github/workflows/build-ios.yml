@@ -27,6 +27,7 @@ jobs:
           unzip -q khaib-ios-source.zip
           # Apply the pinned core's linker settings and required iOS SDK libraries.
           python3 - <<'PY'
+          import re
           from pathlib import Path
           p = Path("ios-native/scripts/build-ios.sh")
           s = p.read_text()
@@ -38,6 +39,10 @@ jobs:
           old = "        APPLICATION_EXTENSION_API_ONLY: YES"
           assert old in s
           p.write_text(s.replace(old, old + "\n        OTHER_LDFLAGS: '$(inherited) -framework UIKit -lresolv'", 1))
+          p = Path("ios-native/App/KhaibVPNApp.swift")
+          s = p.read_text()
+          assert "private let background =" in s
+          p.write_text(re.sub(r'(?<!\.)\bbackground\b', 'khaibBackground', s))
           PY
           bash ios-native/scripts/build-ios.sh
       - uses: actions/upload-artifact@v4
