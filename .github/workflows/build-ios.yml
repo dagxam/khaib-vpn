@@ -69,8 +69,8 @@ jobs:
         run: |
           xcodebuild -version
           bash ios-native/scripts/ci-install-xcodegen.sh
-      - name: Build unsigned device IPA
-        run: bash ios-native/scripts/build-ios.sh
+      - name: Build unsigned device IPA and independently verify local transport
+        run: KHAIB_PARALLEL_BUILD=1 bash ios-native/scripts/build-ios.sh
       - name: Check release version and absence of embedded provisioning profiles
         run: |
           set -euo pipefail
