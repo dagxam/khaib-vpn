@@ -1,0 +1,37 @@
+name: Build KHAIB VPN unsigned IPA
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'khaib-ios-source.zip'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install XcodeGen
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+      - name: Extract project and build unsigned device IPA
+        run: |
+          unzip -q khaib-ios-source.zip
+          bash ios-native/scripts/build-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KHAIB-VPN-0.2.0-unsigned
+          path: |
+            ios-native/output/KHAIB-VPN-0.2.0-unsigned.ipa
+            ios-native/output/SHA256.txt
+            ios-native/output/Signing/
+          if-no-files-found: error
+          retention-days: 7
